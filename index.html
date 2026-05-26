@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IPL Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:     #080C12;
+    --card:   #0E1420;
+    --card2:  #131926;
+    --bord:   #1E2A3A;
+    --blue:   #3B9EFF;
+    --green:  #2ECC8A;
+    --amber:  #F5A623;
+    --coral:  #FF5252;
+    --pink:   #E040FB;
+    --white:  #EDF1F8;
+    --muted:  #6B7B99;
+    --dim:    #3A4560;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  .hero {
+    background: linear-gradient(160deg, #0B1220 0%, #080C12 60%);
+    border-bottom: 1px solid var(--bord);
+    padding: 60px 48px 48px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(59,158,255,.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; letter-spacing: .2em;
+    color: var(--blue); text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .hero h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(48px, 7vw, 88px);
+    letter-spacing: .04em;
+    line-height: 1;
+    background: linear-gradient(135deg, #EDF1F8 30%, #3B9EFF 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero-meta {
+    display: flex; gap: 32px; margin-top: 20px; flex-wrap: wrap;
+  }
+  .hero-stat { display: flex; flex-direction: column; }
+  .hero-stat .num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px; font-weight: 600; color: var(--white);
+  }
+  .hero-stat .lbl { font-size: 12px; color: var(--muted); letter-spacing: .05em; }
+
+  /* ── KPI ROW ── */
+  .kpi-row {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 16px; padding: 32px 48px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--bord);
+    border-radius: 12px;
+    padding: 24px 28px;
+    position: relative; overflow: hidden;
+  }
+  .kpi::before {
+    content: ''; position: absolute;
+    top: 0; left: 0; right: 0; height: 3px;
+  }
+  .kpi.blue::before  { background: var(--blue); }
+  .kpi.green::before { background: var(--green); }
+  .kpi.amber::before { background: var(--amber); }
+  .kpi-label {
+    font-size: 10px; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 10px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .kpi-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 42px; line-height: 1;
+    margin-bottom: 8px;
+  }
+  .kpi.blue  .kpi-val { color: var(--blue); }
+  .kpi.green .kpi-val { color: var(--green); }
+  .kpi.amber .kpi-val { color: var(--amber); }
+  .kpi-sub { font-size: 12px; color: var(--muted); }
+
+  /* ── SECTION ── */
+  .section {
+    padding: 0 48px 48px;
+  }
+  .section-head {
+    display: flex; align-items: baseline; gap: 14px;
+    padding: 40px 0 24px;
+    border-top: 1px solid var(--bord);
+    margin-bottom: 4px;
+  }
+  .section-q {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; color: var(--blue);
+    letter-spacing: .15em; text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .section-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 26px; letter-spacing: .04em;
+    color: var(--white); line-height: 1.1;
+  }
+  .section-sub {
+    font-size: 13px; color: var(--muted);
+    margin-bottom: 24px; margin-top: -8px;
+  }
+
+  /* ── CHART CARD ── */
+  .chart-card {
+    background: var(--card);
+    border: 1px solid var(--bord);
+    border-radius: 14px;
+    padding: 28px 32px;
+    margin-bottom: 16px;
+  }
+  .chart-card h3 {
+    font-size: 13px; font-weight: 600;
+    color: var(--white); margin-bottom: 20px;
+    letter-spacing: .02em;
+  }
+  .chart-card .chart-note {
+    font-size: 11px; color: var(--muted);
+    margin-top: 12px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ── TWO COL ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  /* ── CANVAS sizing ── */
+  .canvas-wrap { position: relative; }
+  .canvas-wrap canvas { display: block; width: 100% !important; }
+
+  /* ── TABLE ── */
+  .table-wrap {
+    overflow-x: auto; border-radius: 10px;
+    border: 1px solid var(--bord);
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead tr { background: var(--card2); }
+  thead th {
+    padding: 12px 16px; text-align: left;
+    font-size: 10px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    border-bottom: 1px solid var(--bord);
+    white-space: nowrap;
+  }
+  tbody tr { border-bottom: 1px solid var(--bord); transition: background .15s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--card2); }
+  tbody td {
+    padding: 14px 16px; font-size: 14px;
+    vertical-align: middle;
+  }
+  .rank-cell {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px; color: var(--muted); width: 36px;
+  }
+  .player-cell { font-weight: 600; }
+  .num-cell {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 600; color: var(--white);
+  }
+  .sub-cell { font-size: 12px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+  .mini-bar-wrap { display: flex; align-items: center; gap: 10px; }
+  .mini-bar-bg { flex: 1; height: 4px; background: var(--bord); border-radius: 2px; }
+  .mini-bar { height: 4px; border-radius: 2px; }
+
+  /* ── INSIGHT BOX ── */
+  .insight {
+    margin: 0 48px 60px;
+    background: linear-gradient(135deg, rgba(245,166,35,.12) 0%, rgba(59,158,255,.08) 100%);
+    border: 1px solid rgba(245,166,35,.3);
+    border-radius: 14px;
+    padding: 28px 36px;
+    display: flex; gap: 20px; align-items: flex-start;
+  }
+  .insight-icon { font-size: 28px; flex-shrink: 0; line-height: 1.2; }
+  .insight-text { font-size: 14px; color: var(--white); line-height: 1.8; }
+  .insight-text strong { color: var(--amber); }
+
+  /* ── COLORS used for player charts ── */
+  .c0 { color: var(--blue); }
+  .c1 { color: var(--green); }
+  .c2 { color: var(--amber); }
+  .c3 { color: var(--coral); }
+  .c4 { color: var(--pink); }
+
+  @media (max-width: 768px) {
+    .hero, .kpi-row, .section, .insight { padding-left: 20px; padding-right: 20px; }
+    .kpi-row, .two-col { grid-template-columns: 1fr; }
+    .insight { margin-left: 20px; margin-right: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══ HERO ═══ -->
+<div class="hero">
+  <div class="hero-tag">Cricket Data Intelligence</div>
+  <h1>IPL Analytics<br>Dashboard</h1>
+  <div class="hero-meta">
+    <div class="hero-stat"><span class="num">1,218</span><span class="lbl">Total Matches</span></div>
+    <div class="hero-stat"><span class="num">2,89,673</span><span class="lbl">Balls Analysed</span></div>
+    <div class="hero-stat"><span class="num">19</span><span class="lbl">Seasons of Data</span></div>
+  </div>
+</div>
+
+<!-- ═══ KPI ROW ═══ -->
+<div class="kpi-row">
+  <div class="kpi blue">
+    <div class="kpi-label">Toss Winner Win Rate</div>
+    <div class="kpi-val">50.5%</div>
+    <div class="kpi-sub">Barely above a coin flip</div>
+  </div>
+  <div class="kpi green">
+    <div class="kpi-label">Middle-Over Run Gap</div>
+    <div class="kpi-val">+7.0</div>
+    <div class="kpi-sub">Largest gap: winners vs losers (overs 7–15)</div>
+  </div>
+  <div class="kpi amber">
+    <div class="kpi-label">All-Time Top Scorer</div>
+    <div class="kpi-val">V Kohli</div>
+    <div class="kpi-sub">9,050 runs · SR 130.4</div>
+  </div>
+</div>
+
+<!-- ═══ Q1 — TOSS ═══ -->
+<div class="section">
+  <div class="section-head">
+    <span class="section-q">Q1</span>
+    <span class="section-title">Do teams that win the toss actually win more matches?</span>
+  </div>
+  <p class="section-sub">Comparing win rates across toss outcome and toss decision (field vs bat)</p>
+
+  <div class="two-col">
+    <div class="chart-card">
+      <h3>Toss winner vs toss loser — match win rate</h3>
+      <div class="canvas-wrap" style="height:260px">
+        <canvas id="c_toss"></canvas>
+      </div>
+      <div class="chart-note">Based on 1,218 completed matches · dashed line = 50% random chance</div>
+    </div>
+    <div class="chart-card">
+      <h3>Win rate by toss decision — field first vs bat first</h3>
+      <div class="canvas-wrap" style="height:260px">
+        <canvas id="c_dec"></canvas>
+      </div>
+      <div class="chart-note">Field first (n=803) vs Bat first (n=415) · dashed = 50%</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Q2 — PHASE ═══ -->
+<div class="section">
+  <div class="section-head">
+    <span class="section-q">Q2</span>
+    <span class="section-title">Which phase — Powerplay, Middle, or Death — is most linked to winning?</span>
+  </div>
+  <p class="section-sub">Average runs per innings scored by winning teams vs losing teams in each phase</p>
+
+  <div class="chart-card">
+    <h3>Average runs per phase — winning teams vs losing teams</h3>
+    <div class="canvas-wrap" style="height:320px">
+      <canvas id="c_phase"></canvas>
+    </div>
+    <div class="chart-note">Δ = run gap between winning and losing teams per phase</div>
+  </div>
+</div>
+
+<!-- ═══ Q3 — TOP 5 ═══ -->
+<div class="section">
+  <div class="section-head">
+    <span class="section-q">Q3</span>
+    <span class="section-title">Top 5 batters and top 5 bowlers across all seasons</span>
+  </div>
+  <p class="section-sub">Ranked by total runs (batters) and total wickets (bowlers) · includes strike rate and economy</p>
+
+  <!-- Batters table -->
+  <div class="chart-card" style="margin-bottom:16px">
+    <h3>Top 5 batters — all-time runs</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Batter</th><th>Runs</th><th>Balls</th><th>Strike Rate</th><th>Progress</th>
+          </tr>
+        </thead>
+        <tbody id="bat-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Bowlers table -->
+  <div class="chart-card">
+    <h3>Top 5 bowlers — all-time wickets</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Bowler</th><th>Wickets</th><th>Overs</th><th>Economy</th><th>Progress</th>
+          </tr>
+        </thead>
+        <tbody id="bowl-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SEASON TREND ═══ -->
+<div class="section">
+  <div class="section-head">
+    <span class="section-q">Trend</span>
+    <span class="section-title">Season-wise total runs — how IPL scoring has evolved</span>
+  </div>
+  <p class="section-sub">Total runs across all matches per season (numeric seasons only)</p>
+
+  <div class="chart-card">
+    <h3>Total runs by season</h3>
+    <div class="canvas-wrap" style="height:300px">
+      <canvas id="c_sea"></canvas>
+    </div>
+    <div class="chart-note">Split-season labels (e.g. 2020/21) excluded · hover for values</div>
+  </div>
+</div>
+
+<!-- ═══ VENUE ═══ -->
+<div class="section">
+  <div class="section-head">
+    <span class="section-q">Venue</span>
+    <span class="section-title">Venue-wise toss advantage — where does the toss matter?</span>
+  </div>
+  <p class="section-sub">Win rate of toss winner per ground · minimum 10 matches · green = toss helps, red = toss hurts</p>
+
+  <div class="chart-card">
+    <h3>Toss winner win rate by venue (min. 10 matches)</h3>
+    <div class="canvas-wrap" style="height:360px">
+      <canvas id="c_ven"></canvas>
+    </div>
+    <div class="chart-note">Dashed line = 50% baseline (random chance)</div>
+  </div>
+</div>
+
+<!-- ═══ INSIGHT ═══ -->
+<div class="insight">
+  <div class="insight-icon">💡</div>
+  <div class="insight-text">
+    <strong>Surprise finding:</strong> Winning the toss gives almost <strong>no statistical edge</strong> — toss winners win just 50.5% of matches, barely a coin flip. Yet the data reveals that the <strong>Middle overs (7–15)</strong> show the largest run gap between winning and losing teams (+7.0 runs), bigger than the Powerplay (+5.1) and Death overs (+3.1) that fans obsess over. The match is decided in the overs nobody talks about.
+  </div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────
+const DATA = {
+  toss:    { win: 50.5, lose: 49.5 },
+  decision:[{toss_decision:"bat",mean:44.3,count:415},{toss_decision:"field",mean:53.7,count:803}],
+  phase:   [
+    {phase:"Powerplay\n(overs 1–6)",  winning:51.3, losing:46.2, gap:5.1},
+    {phase:"Middle\n(overs 7–15)",    winning:74.3, losing:67.4, gap:7.0},
+    {phase:"Death\n(overs 16–20)",    winning:47.2, losing:44.1, gap:3.1}
+  ],
+  batters: [
+    {Player:"V Kohli",   Runs:9050, Balls:6942, SR:130.4},
+    {Player:"RG Sharma", Runs:7269, Balls:5605, SR:129.7},
+    {Player:"S Dhawan",  Runs:6769, Balls:5483, SR:123.5},
+    {Player:"DA Warner", Runs:6567, Balls:4849, SR:135.4},
+    {Player:"KL Rahul",  Runs:5680, Balls:4205, SR:135.1}
+  ],
+  bowlers: [
+    {Player:"YS Chahal", Wickets:229, Balls:4099, Economy:7.91},
+    {Player:"B Kumar",   Wickets:215, Balls:4596, Economy:7.58},
+    {Player:"SP Narine", Wickets:203, Balls:4610, Economy:6.83},
+    {Player:"PP Chawla", Wickets:192, Balls:3895, Economy:7.98},
+    {Player:"JJ Bumrah", Wickets:189, Balls:3715, Economy:7.26}
+  ],
+  season: [
+    {season:2009,runs:16353},{season:2011,runs:21154},{season:2012,runs:22453},
+    {season:2013,runs:22602},{season:2014,runs:18931},{season:2015,runs:18353},
+    {season:2016,runs:18862},{season:2017,runs:18786},{season:2018,runs:19901},
+    {season:2019,runs:19434},{season:2021,runs:18637},{season:2022,runs:24395},
+    {season:2023,runs:25688},{season:2024,runs:25971},{season:2025,runs:26527},
+    {season:2026,runs:17836}
+  ],
+  venue: [
+    {venue:"Eden Gardens",                        pct:55.8, n:77},
+    {venue:"Wankhede Stadium, Mumbai",            pct:55.2, n:58},
+    {venue:"Sawai Mansingh Stadium",              pct:53.2, n:47},
+    {venue:"M Chinnaswamy Stadium",               pct:52.3, n:65},
+    {venue:"MA Chidambaram Stadium, Chepauk",     pct:52.1, n:48},
+    {venue:"Feroz Shah Kotla",                    pct:51.7, n:60},
+    {venue:"Wankhede Stadium",                    pct:49.3, n:73},
+    {venue:"Rajiv Gandhi International Stadium",  pct:34.7, n:49}
+  ]
+};
+
+// ── CHART DEFAULTS ────────────────────────────────────────────
+const BLUE  = '#3B9EFF', GREEN = '#2ECC8A', LTGRN = '#1A7A54',
+      AMBER = '#F5A623', CORAL = '#FF5252', PINK  = '#E040FB',
+      MUTED = '#6B7B99', BORD  = '#1E2A3A', CARD  = '#0E1420';
+const PCOLS = [BLUE, GREEN, AMBER, CORAL, PINK];
+
+Chart.defaults.color = MUTED;
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+Chart.defaults.font.size = 13;
+
+function baseOpts(extra={}) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 800, easing: 'easeOutQuart' },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#0E1420',
+        borderColor: '#1E2A3A',
+        borderWidth: 1,
+        titleColor: '#EDF1F8',
+        bodyColor: '#6B7B99',
+        padding: 12,
+        cornerRadius: 8,
+      }
+    },
+    scales: {
+      x: { grid: { color: BORD }, ticks: { color: MUTED } },
+      y: { grid: { color: BORD }, ticks: { color: MUTED } }
+    },
+    ...extra
+  };
+}
+
+// ── C1: TOSS WIN RATE ─────────────────────────────────────────
+new Chart(document.getElementById('c_toss'), {
+  type: 'bar',
+  data: {
+    labels: ['Toss Winner', 'Toss Loser'],
+    datasets: [{
+      data: [50.5, 49.5],
+      backgroundColor: [BLUE + 'CC', MUTED + '66'],
+      borderColor:     [BLUE, MUTED],
+      borderWidth: 1.5,
+      borderRadius: 6,
+    }]
+  },
+  options: {
+    ...baseOpts(),
+    plugins: {
+      ...baseOpts().plugins,
+      tooltip: { ...baseOpts().plugins.tooltip,
+        callbacks: { label: c => ` ${c.raw.toFixed(1)}% win rate` }
+      },
+      annotation: {}
+    },
+    scales: {
+      x: { grid: { color: BORD }, ticks: { color: MUTED, font: { size: 14, weight: '600' } } },
+      y: { min: 48, max: 52, grid: { color: BORD },
+           ticks: { color: MUTED, callback: v => v + '%' } }
+    }
+  },
+  plugins: [{
+    id: 'baseline',
+    afterDraw(chart) {
+      const { ctx, chartArea: { left, right }, scales: { y } } = chart;
+      const yPos = y.getPixelForValue(50);
+      ctx.save();
+      ctx.setLineDash([6,4]);
+      ctx.strokeStyle = AMBER + 'CC';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(left, yPos); ctx.lineTo(right, yPos); ctx.stroke();
+      ctx.restore();
+    }
+  }]
+});
+
+// ── C2: TOSS DECISION ─────────────────────────────────────────
+new Chart(document.getElementById('c_dec'), {
+  type: 'bar',
+  data: {
+    labels: ['Bat First', 'Field First'],
+    datasets: [{
+      data: [44.3, 53.7],
+      backgroundColor: [AMBER + 'CC', GREEN + 'CC'],
+      borderColor:     [AMBER, GREEN],
+      borderWidth: 1.5,
+      borderRadius: 6,
+    }]
+  },
+  options: {
+    ...baseOpts(),
+    plugins: {
+      ...baseOpts().plugins,
+      tooltip: { ...baseOpts().plugins.tooltip,
+        callbacks: {
+          label: c => ` ${c.raw.toFixed(1)}% win rate`,
+          afterLabel: c => ` n = ${c.dataIndex === 0 ? 415 : 803} matches`
+        }
+      }
+    },
+    scales: {
+      x: { grid: { color: BORD }, ticks: { color: MUTED, font: { size: 14, weight: '600' } } },
+      y: { min: 40, max: 60, grid: { color: BORD },
+           ticks: { color: MUTED, callback: v => v + '%' } }
+    }
+  },
+  plugins: [{
+    id: 'base2',
+    afterDraw(chart) {
+      const { ctx, chartArea: { left, right }, scales: { y } } = chart;
+      const yPos = y.getPixelForValue(50);
+      ctx.save();
+      ctx.setLineDash([6,4]);
+      ctx.strokeStyle = CORAL + 'CC'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(left, yPos); ctx.lineTo(right, yPos); ctx.stroke();
+      ctx.restore();
+    }
+  }]
+});
+
+// ── C3: PHASE ─────────────────────────────────────────────────
+new Chart(document.getElementById('c_phase'), {
+  type: 'bar',
+  data: {
+    labels: ['Powerplay (1–6)', 'Middle (7–15)', 'Death (16–20)'],
+    datasets: [
+      {
+        label: 'Winning teams',
+        data: [51.3, 74.3, 47.2],
+        backgroundColor: GREEN + 'CC',
+        borderColor: GREEN,
+        borderWidth: 1.5,
+        borderRadius: 6,
+      },
+      {
+        label: 'Losing teams',
+        data: [46.2, 67.4, 44.1],
+        backgroundColor: LTGRN + 'CC',
+        borderColor: LTGRN,
+        borderWidth: 1.5,
+        borderRadius: 6,
+      }
+    ]
+  },
+  options: {
+    ...baseOpts(),
+    plugins: {
+      ...baseOpts().plugins,
+      legend: {
+        display: true,
+        labels: { color: MUTED, boxWidth: 12, boxHeight: 12, padding: 20 }
+      },
+      tooltip: { ...baseOpts().plugins.tooltip,
+        callbacks: { label: c => ` ${c.dataset.label}: ${c.raw.toFixed(1)} runs avg` }
+      }
+    },
+    scales: {
+      x: { grid: { color: BORD }, ticks: { color: MUTED, font: { size: 13, weight: '600' } } },
+      y: { min: 30, max: 90, grid: { color: BORD },
+           ticks: { color: MUTED, callback: v => v + ' runs' } }
+    }
+  },
+  plugins: [{
+    id: 'deltaLabel',
+    afterDatasetsDraw(chart) {
+      const { ctx, scales: { x, y } } = chart;
+      const gaps = [5.1, 7.0, 3.1];
+      const losers = [46.2, 67.4, 44.1];
+      ctx.save();
+      gaps.forEach((gap, i) => {
+        const xPos = x.getPixelForValue(i) + 28;
+        const yPos = y.getPixelForValue(losers[i] + gap / 2);
+        ctx.font = 'bold 12px JetBrains Mono, monospace';
+        ctx.fillStyle = CORAL;
+        ctx.textAlign = 'left';
+        ctx.fillText(`Δ ${gap.toFixed(1)}`, xPos, yPos + 5);
+      });
+      ctx.restore();
+    }
+  }]
+});
+
+// ── C4: SEASON TREND ─────────────────────────────────────────
+const seaLabels = DATA.season.map(d => d.season);
+const seaVals   = DATA.season.map(d => +(d.runs/1000).toFixed(1));
+
+new Chart(document.getElementById('c_sea'), {
+  type: 'line',
+  data: {
+    labels: seaLabels,
+    datasets: [{
+      label: 'Total runs (thousands)',
+      data: seaVals,
+      borderColor: BLUE,
+      borderWidth: 2.5,
+      pointBackgroundColor: BLUE,
+      pointBorderColor: CARD,
+      pointBorderWidth: 2,
+      pointRadius: 6,
+      pointHoverRadius: 9,
+      fill: true,
+      backgroundColor: (ctx) => {
+        const g = ctx.chart.ctx.createLinearGradient(0, 0, 0, ctx.chart.height);
+        g.addColorStop(0,   BLUE + '28');
+        g.addColorStop(1,   BLUE + '00');
+        return g;
+      },
+      tension: 0.35,
+    }]
+  },
+  options: {
+    ...baseOpts(),
+    plugins: {
+      ...baseOpts().plugins,
+      tooltip: { ...baseOpts().plugins.tooltip,
+        callbacks: { label: c => ` ${c.raw}k total runs` }
+      }
+    },
+    scales: {
+      x: { grid: { color: BORD }, ticks: { color: MUTED, maxRotation: 0 } },
+      y: { grid: { color: BORD },
+           ticks: { color: MUTED, callback: v => v + 'k' } }
+    }
+  }
+});
+
+// ── C5: VENUE ─────────────────────────────────────────────────
+const venLabels = DATA.venue.map(d => d.venue);
+const venVals   = DATA.venue.map(d => d.pct);
+const venColors = venVals.map(v => v >= 50 ? GREEN + 'CC' : CORAL + 'CC');
+const venBords  = venVals.map(v => v >= 50 ? GREEN : CORAL);
+const venN      = DATA.venue.map(d => d.n);
+
+new Chart(document.getElementById('c_ven'), {
+  type: 'bar',
+  data: {
+    labels: venLabels,
+    datasets: [{
+      data: venVals,
+      backgroundColor: venColors,
+      borderColor: venBords,
+      borderWidth: 1.5,
+      borderRadius: 5,
+    }]
+  },
+  options: {
+    ...baseOpts(),
+    indexAxis: 'y',
+    plugins: {
+      ...baseOpts().plugins,
+      tooltip: { ...baseOpts().plugins.tooltip,
+        callbacks: {
+          label: c => ` ${c.raw.toFixed(1)}% win rate`,
+          afterLabel: c => ` n = ${venN[c.dataIndex]} matches`
+        }
+      }
+    },
+    scales: {
+      x: { min: 30, max: 70, grid: { color: BORD },
+           ticks: { color: MUTED, callback: v => v + '%' } },
+      y: { grid: { color: 'transparent' },
+           ticks: { color: '#EDF1F8', font: { size: 12, weight: '500' } } }
+    }
+  },
+  plugins: [{
+    id: 'venBase',
+    afterDraw(chart) {
+      const { ctx, chartArea: { top, bottom }, scales: { x } } = chart;
+      const xPos = x.getPixelForValue(50);
+      ctx.save();
+      ctx.setLineDash([6,4]);
+      ctx.strokeStyle = AMBER + 'BB'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(xPos, top); ctx.lineTo(xPos, bottom); ctx.stroke();
+      ctx.restore();
+    }
+  }]
+});
+
+// ── TABLES ────────────────────────────────────────────────────
+const maxRuns = DATA.batters[0].Runs;
+const maxWkts = DATA.bowlers[0].Wickets;
+
+const batBody = document.getElementById('bat-body');
+DATA.batters.forEach((b, i) => {
+  const pct = (b.Runs / maxRuns * 100).toFixed(1);
+  batBody.innerHTML += `
+    <tr>
+      <td class="rank-cell">#${i+1}</td>
+      <td class="player-cell" style="color:${PCOLS[i]}">${b.Player}</td>
+      <td class="num-cell">${b.Runs.toLocaleString()}</td>
+      <td class="sub-cell">${b.Balls.toLocaleString()}</td>
+      <td class="num-cell">${b.SR}</td>
+      <td style="min-width:120px">
+        <div class="mini-bar-wrap">
+          <div class="mini-bar-bg">
+            <div class="mini-bar" style="width:${pct}%;background:${PCOLS[i]}"></div>
+          </div>
+          <span class="sub-cell">${pct}%</span>
+        </div>
+      </td>
+    </tr>`;
+});
+
+const bowlBody = document.getElementById('bowl-body');
+DATA.bowlers.forEach((b, i) => {
+  const pct = (b.Wickets / maxWkts * 100).toFixed(1);
+  const overs = Math.floor(b.Balls / 6);
+  bowlBody.innerHTML += `
+    <tr>
+      <td class="rank-cell">#${i+1}</td>
+      <td class="player-cell" style="color:${PCOLS[i]}">${b.Player}</td>
+      <td class="num-cell">${b.Wickets}</td>
+      <td class="sub-cell">${overs} ov</td>
+      <td class="num-cell">${b.Economy}</td>
+      <td style="min-width:120px">
+        <div class="mini-bar-wrap">
+          <div class="mini-bar-bg">
+            <div class="mini-bar" style="width:${pct}%;background:${PCOLS[i]}"></div>
+          </div>
+          <span class="sub-cell">${pct}%</span>
+        </div>
+      </td>
+    </tr>`;
+});
+</script>
+</body>
+</html>
